@@ -5,7 +5,7 @@ use core::fmt;
 use crate::box_type::BoxType;
 use crate::codec::UnexpectedEof;
 
-/// Why bytes were rejected as a box.
+/// Why bytes were rejected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
@@ -27,6 +27,23 @@ pub enum Error {
     ReservedExtendedType {
         /// The value of the `usertype` field.
         usertype: [u8; 16],
+    },
+    /// The payload of a box ends before its content does.
+    PayloadTooShort {
+        /// The number of bytes the next part of the content takes.
+        needed: u64,
+        /// The number of bytes left in the payload.
+        remaining: usize,
+    },
+    /// A box is not of the type that was asked for.
+    UnexpectedBoxType {
+        /// The type of the box.
+        box_type: BoxType,
+    },
+    /// A child box has a size of 0, which only a top-level box may have.
+    ChildBoxToEndOfFile {
+        /// The type of the child box.
+        box_type: BoxType,
     },
 }
 
@@ -67,6 +84,19 @@ impl fmt::Display for Error {
                 "the usertype {} ends in the ISO reserved value",
                 BoxType::Extended(*usertype)
             ),
+            Self::PayloadTooShort { needed, remaining } => write!(
+                f,
+                "the payload needs {needed} more bytes and {remaining} are left"
+            ),
+            Self::UnexpectedBoxType { box_type } => {
+                write!(f, "unexpected box type {box_type}")
+            }
+            Self::ChildBoxToEndOfFile { box_type } => {
+                write!(
+                    f,
+                    "the child box {box_type} has a size of 0, which only a top-level box may have"
+                )
+            }
         }
     }
 }
@@ -80,6 +110,9 @@ mod tests {
     use std::string::ToString as _;
 
     use super::*;
+    use crate::four_cc::FourCc;
+
+    const TRAK: BoxType = BoxType::Compact(FourCc::new(*b"trak"));
 
     #[test]
     fn says_what_was_rejected() {
@@ -123,6 +156,21 @@ mod tests {
             (
                 Error::ReservedExtendedType { usertype },
                 "the usertype 6d6f6f76-0011-0010-8000-00aa00389b71 ends in the ISO reserved value",
+            ),
+            (
+                Error::PayloadTooShort {
+                    needed: 8,
+                    remaining: 3,
+                },
+                "the payload needs 8 more bytes and 3 are left",
+            ),
+            (
+                Error::UnexpectedBoxType { box_type: TRAK },
+                "unexpected box type trak",
+            ),
+            (
+                Error::ChildBoxToEndOfFile { box_type: TRAK },
+                "the child box trak has a size of 0, which only a top-level box may have",
             ),
         ] {
             assert_eq!(error.to_string(), text);
