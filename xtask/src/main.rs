@@ -18,7 +18,7 @@ const SOURCE: &str = "data/file_features/published/isobmff";
 /// The directory the files are fetched into.
 const DESTINATION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/conformance");
 
-const CONFORMANCE_FILES: [ConformanceFile; 2] = [
+const CONFORMANCE_FILES: [ConformanceFile; 4] = [
     ConformanceFile {
         name: "01_simple.mp4",
         sha256: "c3d407a828ddd692c10c798ae4682b566bc977ff58a2f291f3c55f590633eedf",
@@ -26,6 +26,14 @@ const CONFORMANCE_FILES: [ConformanceFile; 2] = [
     ConformanceFile {
         name: "01_simple_gpac.json",
         sha256: "8b60c70420ee200a3725b121275d36bd768eca8558cdf915ad113f261194e8ea",
+    },
+    ConformanceFile {
+        name: "02_dref_edts_img.mp4",
+        sha256: "cb25f781513fd0ae11fd27bdcaa144eccdd8f97da79d126e2f6ab6f696b5da20",
+    },
+    ConformanceFile {
+        name: "02_dref_edts_img_gpac.json",
+        sha256: "fe4c9ae6bfe0f03cc30306f17bac46e6b8889de3513614c952d7859b763065db",
     },
 ];
 
