@@ -4,14 +4,18 @@ This file holds only what the lints, the compiler, and the tests cannot catch.
 
 ## Commands
 
+Fetch the conformance files once per working copy; the tests read them:
+
+- `cargo xtask fetch-fixtures`
+
 Run all of these before opening a pull request:
 
 - `cargo fmt --check`
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 - `cargo test --workspace --all-features`
 - `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`
-- `cargo check --workspace --target thumbv7em-none-eabihf`
-- `cargo check --workspace --target wasm32-unknown-unknown`
+- `cargo check --workspace --exclude xtask --target thumbv7em-none-eabihf`
+- `cargo check --workspace --exclude xtask --target wasm32-unknown-unknown`
 
 ## Conventions
 
