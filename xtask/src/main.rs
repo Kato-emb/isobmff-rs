@@ -20,20 +20,16 @@ const DESTINATION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/conf
 const CONFORMANCE_FILES: [ConformanceFile; 2] = [
     ConformanceFile {
         name: "01_simple.mp4",
-        // Not raw.githubusercontent.com, which serves the Git LFS pointer.
-        host: "https://media.githubusercontent.com/media",
         sha256: "c3d407a828ddd692c10c798ae4682b566bc977ff58a2f291f3c55f590633eedf",
     },
     ConformanceFile {
         name: "01_simple_gpac.json",
-        host: "https://raw.githubusercontent.com",
         sha256: "8b60c70420ee200a3725b121275d36bd768eca8558cdf915ad113f261194e8ea",
     },
 ];
 
 struct ConformanceFile {
     name: &'static str,
-    host: &'static str,
     sha256: &'static str,
 }
 
@@ -75,8 +71,10 @@ fn fetch_fixtures() -> Result<(), Box<dyn Error>> {
 }
 
 fn download(file: &ConformanceFile, path: &Path) -> Result<(), Box<dyn Error>> {
-    let ConformanceFile { name, host, .. } = file;
-    let url = format!("{host}/MPEGGroup/FileFormatConformance/{COMMIT}/{SOURCE}/{name}");
+    let name = file.name;
+    // Not raw.githubusercontent.com, which serves the pointer of a file in Git LFS.
+    let url =
+        format!("https://github.com/MPEGGroup/FileFormatConformance/raw/{COMMIT}/{SOURCE}/{name}");
     let status = Command::new("curl")
         .args(["--fail", "--silent", "--show-error", "--location"])
         .args(["--retry", "3", "--output"])
