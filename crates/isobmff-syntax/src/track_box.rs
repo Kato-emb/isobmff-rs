@@ -2,7 +2,8 @@
 
 use isobmff_core::{AnyBox, BoxType, Boxes, Error, FourCc};
 
-use crate::child_boxes::child_boxes;
+use crate::child_boxes::{child_boxes, exactly_one};
+use crate::media_box::MediaBox;
 
 /// The track box: one track of a presentation (ISO/IEC 14496-12:2026, 8.3.1).
 #[doc(alias = "trak")]
@@ -12,9 +13,21 @@ pub struct TrackBox<'a> {
     pub boxes: &'a Boxes,
 }
 
-impl TrackBox<'_> {
+impl<'a> TrackBox<'a> {
     /// The type of this box: `trak`.
     pub const BOX_TYPE: BoxType = BoxType::Compact(FourCc::new(*b"trak"));
+
+    /// The media box.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::MissingBox`] if there is no media box.
+    /// - [`Error::TooManyBoxes`] if there is more than one.
+    /// - The errors of [`MediaBox::try_from`] if it rejects the media box.
+    #[doc(alias = "mdia")]
+    pub fn media_box(&self) -> Result<MediaBox<'a>, Error> {
+        exactly_one(self.boxes, MediaBox::BOX_TYPE)?.try_into()
+    }
 }
 
 impl<'a> TryFrom<AnyBox<'a>> for TrackBox<'a> {
@@ -81,6 +94,42 @@ mod tests {
             ),
         ] {
             assert_eq!(track_box(bytes), Err(error));
+        }
+    }
+
+    #[test]
+    fn gives_the_media_box() {
+        let bytes = b"\x00\x00\x00\x20trak\
+            \x00\x00\x00\x08free\
+            \x00\x00\x00\x10mdia\x00\x00\x00\x08mdhd";
+        let media_box = track_box(bytes).unwrap().media_box().unwrap();
+        assert_eq!(
+            media_box.boxes.as_bytes(),
+            b"\x00\x00\x00\x08mdhd".as_slice()
+        );
+    }
+
+    #[test]
+    fn a_missing_repeated_or_broken_media_box_is_an_error_of_media_box_only() {
+        let box_type = BoxType::Compact(FourCc::new(*b"mdia"));
+        for (bytes, error) in [
+            (
+                b"\x00\x00\x00\x10trak\x00\x00\x00\x08free".as_slice(),
+                Error::MissingBox { box_type },
+            ),
+            (
+                b"\x00\x00\x00\x18trak\x00\x00\x00\x08mdia\x00\x00\x00\x08mdia",
+                Error::TooManyBoxes { box_type },
+            ),
+            (
+                b"\x00\x00\x00\x13trak\x00\x00\x00\x0bmdia\x01\x02\x03",
+                Error::PayloadTooShort {
+                    needed: 4,
+                    remaining: 3,
+                },
+            ),
+        ] {
+            assert_eq!(track_box(bytes).unwrap().media_box(), Err(error));
         }
     }
 }
