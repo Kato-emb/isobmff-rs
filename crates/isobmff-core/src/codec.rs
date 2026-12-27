@@ -10,14 +10,17 @@ use core::fmt;
 /// A cursor that reads from a slice. A failed read does not move it.
 #[derive(Debug, Clone)]
 pub struct Reader<'a> {
-    bytes: &'a [u8],
-    position: usize,
+    rest: &'a [u8],
+    len: usize,
 }
 
 impl<'a> Reader<'a> {
     /// Creates a reader at the start of `bytes`.
     pub const fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, position: 0 }
+        Self {
+            rest: bytes,
+            len: bytes.len(),
+        }
     }
 
     /// Reads a big-endian `u32`.
@@ -44,26 +47,22 @@ impl<'a> Reader<'a> {
     ///
     /// Fewer than `N` bytes are left.
     pub fn read_array<const N: usize>(&mut self) -> Result<&'a [u8; N], UnexpectedEnd> {
-        let array = self
-            .bytes
-            .get(self.position..)
-            .and_then(<[u8]>::first_chunk)
-            .ok_or(UnexpectedEnd {
-                needed: N,
-                remaining: self.remaining(),
-            })?;
-        self.position = self.position.saturating_add(N);
+        let (array, rest) = self.rest.split_first_chunk().ok_or(UnexpectedEnd {
+            needed: N,
+            remaining: self.rest.len(),
+        })?;
+        self.rest = rest;
         Ok(array)
     }
 
     /// The number of bytes not yet read.
     pub const fn remaining(&self) -> usize {
-        self.bytes.len().saturating_sub(self.position)
+        self.rest.len()
     }
 
     /// The number of bytes read.
     pub const fn position(&self) -> usize {
-        self.position
+        self.len.saturating_sub(self.rest.len())
     }
 }
 
