@@ -2,8 +2,10 @@
 
 #![no_std]
 
+mod box_type;
 mod codec;
 mod four_cc;
 
+pub use box_type::BoxType;
 pub use codec::{Decode, Reader, UnexpectedEnd};
 pub use four_cc::FourCc;
