@@ -96,6 +96,15 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - run: cargo check --workspace --exclude xtask --target wasm32-unknown-unknown
 
+  miri:
+    runs-on: ubuntu-24.04
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-13
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install "$MIRI_TOOLCHAIN" --profile minimal --component miri
+      - run: cargo +"$MIRI_TOOLCHAIN" miri test --workspace --exclude xtask --lib
+
   deny:
     runs-on: ubuntu-24.04
     env:
@@ -116,7 +125,7 @@ jobs:
   # job counts as passed, so without it a failure above would not block the merge.
   ci-success:
     if: always()
-    needs: [fmt, clippy, test, doc, coverage, msrv, no_std, wasm, deny]
+    needs: [fmt, clippy, test, doc, coverage, msrv, no_std, wasm, miri, deny]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every job to have succeeded
