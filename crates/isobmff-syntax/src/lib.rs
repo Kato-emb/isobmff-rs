@@ -3,6 +3,7 @@
 
 #![no_std]
 
+mod box_payload;
 mod child_boxes;
 mod data_information_box;
 mod edit_box;

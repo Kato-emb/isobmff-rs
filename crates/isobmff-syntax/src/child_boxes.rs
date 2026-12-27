@@ -2,6 +2,8 @@
 
 use isobmff_core::{AnyBox, BoxSize, BoxType, Boxes, Error};
 
+use crate::box_payload::box_payload;
+
 /// Reads the payload of a container box as child boxes, none of which may have a size of 0.
 pub(crate) fn child_boxes(payload: &[u8]) -> Result<&Boxes, Error> {
     let boxes = Boxes::from_bytes(payload).map_err(|error| {
@@ -19,6 +21,11 @@ pub(crate) fn child_boxes(payload: &[u8]) -> Result<&Boxes, Error> {
         }
     }
     Ok(boxes)
+}
+
+/// The child boxes of `any_box`, which must be a container box of type `box_type`.
+pub(crate) fn container_boxes(any_box: AnyBox<'_>, box_type: BoxType) -> Result<&Boxes, Error> {
+    child_boxes(box_payload(any_box, box_type)?)
 }
 
 /// The child box of type `box_type`, or `None` if there is none. More than one is an error.
