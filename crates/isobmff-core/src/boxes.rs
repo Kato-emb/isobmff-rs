@@ -49,9 +49,7 @@ impl Boxes {
         // SAFETY: `Boxes` is `#[repr(transparent)]` over `[u8]`, so the two references
         // have the same layout and the same validity. Without that attribute this cast
         // is unsound. The lifetime is that of `bytes`.
-        unsafe {
-            &*(core::ptr::slice_from_raw_parts(bytes.as_ptr(), bytes.len() + 1) as *const Boxes)
-        }
+        unsafe { &*(core::ptr::from_ref(bytes) as *const Boxes) }
     }
 
     /// The bytes.
