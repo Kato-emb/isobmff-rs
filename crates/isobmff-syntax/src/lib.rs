@@ -5,5 +5,7 @@
 
 mod child_boxes;
 mod movie_box;
+mod track_box;
 
-pub use movie_box::MovieBox;
+pub use movie_box::{MovieBox, TrackBoxes};
+pub use track_box::TrackBox;
