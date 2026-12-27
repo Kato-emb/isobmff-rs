@@ -4,7 +4,7 @@
 mod tests {
     use std::fs;
 
-    use isobmff_core::{BoxHeader, Decode as _};
+    use isobmff_core::{BoxHeader, Boxes, Decode as _};
     use serde_json::Value;
 
     /// The type and the size of a box.
@@ -56,6 +56,21 @@ mod tests {
             boxes_of_file(&fixture("01_simple.mp4")),
             boxes_of_dump(&fixture("01_simple_gpac.json"))
         );
+    }
+
+    #[test]
+    fn boxes_match_the_dump() {
+        let file = fixture("01_simple.mp4");
+        let boxes: Vec<TypeAndSize> = Boxes::from_bytes(&file)
+            .unwrap()
+            .iter()
+            .map(|any_box| {
+                let header_len = any_box.header.header_len();
+                let size = header_len.checked_add(any_box.payload.len()).unwrap();
+                (any_box.header.box_type.to_string(), size)
+            })
+            .collect();
+        assert_eq!(boxes, boxes_of_dump(&fixture("01_simple_gpac.json")));
     }
 
     #[test]
