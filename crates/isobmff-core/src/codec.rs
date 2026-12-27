@@ -92,7 +92,7 @@ pub trait Decode<'a>: Sized {
     /// Why reading fails.
     type Error;
 
-    /// Reads a value from `r`.
+    /// Reads a value from `r` and leaves `r` right after it.
     ///
     /// # Errors
     ///
@@ -187,42 +187,43 @@ mod tests {
         );
     }
 
+    /// The box header in its shortest form (ISO/IEC 14496-12:2026, 4.2.2).
     #[derive(Debug, PartialEq, Eq)]
-    struct Entry<'a> {
-        number: u32,
-        name: &'a [u8; 2],
+    struct ShortHeader<'a> {
+        size: u32,
+        boxtype: &'a [u8; 4],
     }
 
-    impl<'a> Decode<'a> for Entry<'a> {
+    impl<'a> Decode<'a> for ShortHeader<'a> {
         type Error = UnexpectedEnd;
 
         fn decode(r: &mut Reader<'a>) -> Result<Self, UnexpectedEnd> {
             Ok(Self {
-                number: r.read_u32()?,
-                name: r.read_array()?,
+                size: r.read_u32()?,
+                boxtype: r.read_array()?,
             })
         }
     }
 
     #[test]
     fn decode_prefix_returns_the_value_and_the_bytes_after_it() {
-        let entry = Entry {
-            number: 0x0102_0304,
-            name: b"ab",
+        let header = ShortHeader {
+            size: 10,
+            boxtype: b"free",
         };
         assert_eq!(
-            Entry::decode_prefix(b"\x01\x02\x03\x04abcd"),
-            Ok((entry, b"cd".as_slice()))
+            ShortHeader::decode_prefix(b"\x00\x00\x00\x0afree\x01\x02"),
+            Ok((header, [0x01, 0x02].as_slice()))
         );
     }
 
     #[test]
     fn decode_prefix_fails_when_the_bytes_end_early() {
         assert_eq!(
-            Entry::decode_prefix(b"\x01\x02\x03\x04a"),
+            ShortHeader::decode_prefix(b"\x00\x00\x00\x0afre"),
             Err(UnexpectedEnd {
-                needed: 2,
-                remaining: 1
+                needed: 4,
+                remaining: 3
             })
         );
     }
