@@ -1,8 +1,11 @@
 //! The movie box.
 
-use isobmff_core::{AnyBox, BoxType, Boxes, Error, FourCc};
+use core::iter::FusedIterator;
+
+use isobmff_core::{AnyBox, BoxType, Boxes, BoxesIter, Error, FourCc};
 
 use crate::child_boxes::child_boxes;
+use crate::track_box::TrackBox;
 
 /// The movie box: the structure-data of a presentation
 /// (ISO/IEC 14496-12:2026, 8.2.1).
@@ -13,9 +16,19 @@ pub struct MovieBox<'a> {
     pub boxes: &'a Boxes,
 }
 
-impl MovieBox<'_> {
+impl<'a> MovieBox<'a> {
     /// The type of this box: `moov`.
     pub const BOX_TYPE: BoxType = BoxType::Compact(FourCc::new(*b"moov"));
+
+    /// The track boxes, in the order of the file.
+    ///
+    /// The specification requires one or more, which is not checked.
+    #[doc(alias = "trak")]
+    pub fn track_boxes(&self) -> TrackBoxes<'a> {
+        TrackBoxes {
+            boxes: self.boxes.iter(),
+        }
+    }
 }
 
 impl<'a> TryFrom<AnyBox<'a>> for MovieBox<'a> {
@@ -44,6 +57,27 @@ impl<'a> TryFrom<AnyBox<'a>> for MovieBox<'a> {
         })
     }
 }
+
+/// An iterator over the track boxes of a [`MovieBox`].
+///
+/// A track box that [`TrackBox::try_from`] rejects gives its error, and the iterator goes
+/// on to the next track box.
+#[derive(Debug, Clone)]
+pub struct TrackBoxes<'a> {
+    boxes: BoxesIter<'a>,
+}
+
+impl<'a> Iterator for TrackBoxes<'a> {
+    type Item = Result<TrackBox<'a>, Error>;
+
+    fn next(&mut self) -> Option<Result<TrackBox<'a>, Error>> {
+        self.boxes
+            .find(|child| child.header.box_type == TrackBox::BOX_TYPE)
+            .map(TrackBox::try_from)
+    }
+}
+
+impl FusedIterator for TrackBoxes<'_> {}
 
 #[cfg(test)]
 mod tests {
@@ -101,6 +135,53 @@ mod tests {
                 needed: 4,
                 remaining: 3
             })
+        );
+    }
+
+    /// The payloads of the track boxes of a movie box, or why one was rejected.
+    fn tracks(bytes: &[u8]) -> Vec<Result<&[u8], Error>> {
+        let track_boxes = movie_box(bytes).unwrap().track_boxes();
+        track_boxes
+            .map(|track_box| track_box.map(|track_box| track_box.boxes.as_bytes()))
+            .collect()
+    }
+
+    #[test]
+    fn gives_the_track_boxes_in_the_order_of_the_file() {
+        let none = b"\x00\x00\x00\x10moov\x00\x00\x00\x08mvhd";
+        assert_eq!(tracks(none), []);
+
+        let one = b"\x00\x00\x00\x18moov\x00\x00\x00\x08mvhd\x00\x00\x00\x08trak";
+        assert_eq!(tracks(one), [Ok([].as_slice())]);
+
+        let two = b"\x00\x00\x00\x38moov\
+            \x00\x00\x00\x10trak\x00\x00\x00\x08tkhd\
+            \x00\x00\x00\x08udta\
+            \x00\x00\x00\x10trak\x00\x00\x00\x08mdia\
+            \x00\x00\x00\x08free";
+        assert_eq!(
+            tracks(two),
+            [
+                Ok(b"\x00\x00\x00\x08tkhd".as_slice()),
+                Ok(b"\x00\x00\x00\x08mdia")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_rejected_track_box_does_not_hide_the_next() {
+        let bytes = b"\x00\x00\x00\x1bmoov\
+            \x00\x00\x00\x0btrak\x01\x02\x03\
+            \x00\x00\x00\x08trak";
+        assert_eq!(
+            tracks(bytes),
+            [
+                Err(Error::PayloadTooShort {
+                    needed: 4,
+                    remaining: 3
+                }),
+                Ok([].as_slice())
+            ]
         );
     }
 }
