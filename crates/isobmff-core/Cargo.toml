@@ -7,5 +7,10 @@ rust-version.workspace = true
 repository.workspace = true
 license.workspace = true
 
+[dev-dependencies]
+# preserve_order: by default a JSON object loses the order of its keys, which is
+# the order of the boxes in a dump.
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+
 [lints]
 workspace = true
