@@ -3,14 +3,19 @@
 use core::fmt;
 
 use crate::box_type::BoxType;
-use crate::codec::UnexpectedEnd;
+use crate::codec::UnexpectedEof;
 
 /// Why bytes were rejected as a box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    /// The bytes end before a field does.
-    UnexpectedEnd(UnexpectedEnd),
+    /// The bytes end before the box does.
+    UnexpectedEof {
+        /// The number of bytes the next part of the box takes.
+        needed: u64,
+        /// The number of bytes left.
+        remaining: usize,
+    },
     /// The size of a box is smaller than its header.
     SizeSmallerThanHeader {
         /// The value of the `size` field, or of `largesize` if the header has one.
@@ -25,10 +30,25 @@ pub enum Error {
     },
 }
 
+impl Error {
+    /// The error for a read that fails while a box is split into its header and payload.
+    // Not a `From`: inside the payload of a box the same failure means that the box
+    // is shorter than its syntax, and `?` would hide which of the two is meant.
+    pub(crate) const fn unexpected_eof(end: UnexpectedEof) -> Self {
+        Self::UnexpectedEof {
+            needed: end.needed,
+            remaining: end.remaining,
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnexpectedEnd(error) => write!(f, "{error}"),
+            Self::UnexpectedEof { needed, remaining } => write!(
+                f,
+                "the box needs {needed} more bytes and {remaining} are left"
+            ),
             Self::SizeSmallerThanHeader { size, header_len } => {
                 // Not a field of the variant: only a header with `largesize`
                 // takes 16 or 32 bytes.
@@ -53,12 +73,6 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
-impl From<UnexpectedEnd> for Error {
-    fn from(error: UnexpectedEnd) -> Self {
-        Self::UnexpectedEnd(error)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     extern crate std;
@@ -72,11 +86,11 @@ mod tests {
         let usertype = *b"moov\x00\x11\x00\x10\x80\x00\x00\xaa\x00\x38\x9b\x71";
         for (error, text) in [
             (
-                Error::from(UnexpectedEnd {
+                Error::UnexpectedEof {
                     needed: 8,
                     remaining: 3,
-                }),
-                "a field of 8 bytes does not fit in the 3 bytes left",
+                },
+                "the box needs 8 more bytes and 3 are left",
             ),
             (
                 Error::SizeSmallerThanHeader {

@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use crate::codec::{Decode, Reader, UnexpectedEnd};
+use crate::codec::{Decode, Reader, UnexpectedEof};
 
 /// A four-character code: four bytes that name a box type, a brand, a handler type and the like.
 ///
@@ -37,9 +37,9 @@ impl fmt::Debug for FourCc {
 }
 
 impl Decode<'_> for FourCc {
-    type Error = UnexpectedEnd;
+    type Error = UnexpectedEof;
 
-    fn decode(r: &mut Reader<'_>) -> Result<Self, UnexpectedEnd> {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, UnexpectedEof> {
         r.read_array().copied().map(Self)
     }
 }
@@ -67,7 +67,7 @@ mod tests {
     fn three_bytes_are_too_few() {
         assert_eq!(
             FourCc::decode_prefix(b"moo"),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 4,
                 remaining: 3
             })

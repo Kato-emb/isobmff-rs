@@ -28,7 +28,7 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// No byte is left.
-    pub fn read_u8(&mut self) -> Result<u8, UnexpectedEnd> {
+    pub fn read_u8(&mut self) -> Result<u8, UnexpectedEof> {
         self.read_array().copied().map(u8::from_be_bytes)
     }
 
@@ -37,7 +37,7 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than 2 bytes are left.
-    pub fn read_u16(&mut self) -> Result<u16, UnexpectedEnd> {
+    pub fn read_u16(&mut self) -> Result<u16, UnexpectedEof> {
         self.read_array().copied().map(u16::from_be_bytes)
     }
 
@@ -46,7 +46,7 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than 4 bytes are left.
-    pub fn read_u32(&mut self) -> Result<u32, UnexpectedEnd> {
+    pub fn read_u32(&mut self) -> Result<u32, UnexpectedEof> {
         self.read_array().copied().map(u32::from_be_bytes)
     }
 
@@ -55,7 +55,7 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than 8 bytes are left.
-    pub fn read_u64(&mut self) -> Result<u64, UnexpectedEnd> {
+    pub fn read_u64(&mut self) -> Result<u64, UnexpectedEof> {
         self.read_array().copied().map(u64::from_be_bytes)
     }
 
@@ -64,7 +64,7 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than 2 bytes are left.
-    pub fn read_i16(&mut self) -> Result<i16, UnexpectedEnd> {
+    pub fn read_i16(&mut self) -> Result<i16, UnexpectedEof> {
         self.read_array().copied().map(i16::from_be_bytes)
     }
 
@@ -73,7 +73,7 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than 4 bytes are left.
-    pub fn read_i32(&mut self) -> Result<i32, UnexpectedEnd> {
+    pub fn read_i32(&mut self) -> Result<i32, UnexpectedEof> {
         self.read_array().copied().map(i32::from_be_bytes)
     }
 
@@ -82,7 +82,7 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than 8 bytes are left.
-    pub fn read_i64(&mut self) -> Result<i64, UnexpectedEnd> {
+    pub fn read_i64(&mut self) -> Result<i64, UnexpectedEof> {
         self.read_array().copied().map(i64::from_be_bytes)
     }
 
@@ -91,9 +91,9 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than `N` bytes are left.
-    pub fn read_array<const N: usize>(&mut self) -> Result<&'a [u8; N], UnexpectedEnd> {
-        let (array, rest) = self.rest.split_first_chunk().ok_or(UnexpectedEnd {
-            needed: N,
+    pub fn read_array<const N: usize>(&mut self) -> Result<&'a [u8; N], UnexpectedEof> {
+        let (array, rest) = self.rest.split_first_chunk().ok_or(UnexpectedEof {
+            needed: N as u64,
             remaining: self.rest.len(),
         })?;
         self.rest = rest;
@@ -105,9 +105,9 @@ impl<'a> Reader<'a> {
     /// # Errors
     ///
     /// Fewer than `len` bytes are left.
-    pub fn read_slice(&mut self, len: usize) -> Result<&'a [u8], UnexpectedEnd> {
-        let (slice, rest) = self.rest.split_at_checked(len).ok_or(UnexpectedEnd {
-            needed: len,
+    pub fn read_slice(&mut self, len: usize) -> Result<&'a [u8], UnexpectedEof> {
+        let (slice, rest) = self.rest.split_at_checked(len).ok_or(UnexpectedEof {
+            needed: len as u64,
             remaining: self.rest.len(),
         })?;
         self.rest = rest;
@@ -125,29 +125,29 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// The bytes end before the field does.
+/// The bytes end before the value does.
 ///
-/// It counts one field. With `needed - remaining` more bytes that field fits, but
-/// a value of several fields may need more still.
+/// It counts one read from a [`Reader`]. With `needed - remaining` more bytes that
+/// read succeeds, but a value made of several reads may need more still.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UnexpectedEnd {
-    /// The number of bytes the field takes.
-    pub needed: usize,
+pub struct UnexpectedEof {
+    /// The number of bytes the value takes.
+    pub needed: u64,
     /// The number of bytes left.
     pub remaining: usize,
 }
 
-impl fmt::Display for UnexpectedEnd {
+impl fmt::Display for UnexpectedEof {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "a field of {} bytes does not fit in the {} bytes left",
+            "a value of {} bytes does not fit in the {} bytes left",
             self.needed, self.remaining
         )
     }
 }
 
-impl core::error::Error for UnexpectedEnd {}
+impl core::error::Error for UnexpectedEof {}
 
 /// A value read from bytes.
 pub trait Decode<'a>: Sized {
@@ -204,7 +204,7 @@ mod tests {
 
         assert_eq!(
             r.read_u64(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 8,
                 remaining: 4
             })
@@ -212,7 +212,7 @@ mod tests {
         assert_eq!((r.position(), r.remaining()), (1, 4));
         assert_eq!(
             r.read_array::<5>(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 5,
                 remaining: 4
             })
@@ -222,7 +222,7 @@ mod tests {
         assert_eq!(r.read_u32(), Ok(0x0102_0304));
         assert_eq!(
             r.read_u32(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 4,
                 remaining: 0
             })
@@ -239,7 +239,7 @@ mod tests {
 
         assert_eq!(
             r.read_u16(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 2,
                 remaining: 1
             })
@@ -248,7 +248,7 @@ mod tests {
         assert_eq!(r.read_u8(), Ok(0x01));
         assert_eq!(
             r.read_u8(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 1,
                 remaining: 0
             })
@@ -268,14 +268,14 @@ mod tests {
 
         assert_eq!(
             r.read_i32(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 4,
                 remaining: 2
             })
         );
         assert_eq!(
             r.read_i64(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 8,
                 remaining: 2
             })
@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(r.read_i16(), Ok(258));
         assert_eq!(
             r.read_i16(),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 2,
                 remaining: 0
             })
@@ -302,8 +302,8 @@ mod tests {
         for len in [2, usize::MAX] {
             assert_eq!(
                 r.read_slice(len),
-                Err(UnexpectedEnd {
-                    needed: len,
+                Err(UnexpectedEof {
+                    needed: len as u64,
                     remaining: 1
                 })
             );
@@ -317,19 +317,19 @@ mod tests {
     #[test]
     fn array_outlives_the_reader() {
         let bytes = [0x01, 0x02];
-        let array: Result<&[u8; 2], UnexpectedEnd> = Reader::new(&bytes).read_array();
+        let array: Result<&[u8; 2], UnexpectedEof> = Reader::new(&bytes).read_array();
         assert_eq!(array, Ok(&bytes));
     }
 
     #[test]
-    fn unexpected_end_says_what_is_missing() {
-        let error: &dyn core::error::Error = &UnexpectedEnd {
+    fn unexpected_eof_says_what_is_missing() {
+        let error: &dyn core::error::Error = &UnexpectedEof {
             needed: 8,
             remaining: 4,
         };
         assert_eq!(
             error.to_string(),
-            "a field of 8 bytes does not fit in the 4 bytes left"
+            "a value of 8 bytes does not fit in the 4 bytes left"
         );
     }
 
@@ -341,9 +341,9 @@ mod tests {
     }
 
     impl<'a> Decode<'a> for ShortHeader<'a> {
-        type Error = UnexpectedEnd;
+        type Error = UnexpectedEof;
 
-        fn decode(r: &mut Reader<'a>) -> Result<Self, UnexpectedEnd> {
+        fn decode(r: &mut Reader<'a>) -> Result<Self, UnexpectedEof> {
             Ok(Self {
                 size: r.read_u32()?,
                 boxtype: r.read_array()?,
@@ -367,7 +367,7 @@ mod tests {
     fn decode_prefix_fails_when_the_bytes_end_early() {
         assert_eq!(
             ShortHeader::decode_prefix(b"\x00\x00\x00\x0afre"),
-            Err(UnexpectedEnd {
+            Err(UnexpectedEof {
                 needed: 4,
                 remaining: 3
             })

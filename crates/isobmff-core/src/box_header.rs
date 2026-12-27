@@ -84,15 +84,15 @@ impl Decode<'_> for BoxHeader {
     type Error = Error;
 
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
-        let size = r.read_u32()?;
-        let code = FourCc::decode(r)?;
+        let size = r.read_u32().map_err(Error::unexpected_eof)?;
+        let code = FourCc::decode(r).map_err(Error::unexpected_eof)?;
         let size = match size {
             0 => BoxSize::ToEndOfFile,
-            1 => BoxSize::Extended(r.read_u64()?),
+            1 => BoxSize::Extended(r.read_u64().map_err(Error::unexpected_eof)?),
             _ => BoxSize::Compact(size),
         };
         let box_type = if code == UUID {
-            let usertype = *r.read_array()?;
+            let usertype = *r.read_array().map_err(Error::unexpected_eof)?;
             if usertype.ends_with(&ISO_RESERVED_VALUE) {
                 return Err(Error::ReservedExtendedType { usertype });
             }
@@ -115,7 +115,6 @@ impl Decode<'_> for BoxHeader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::codec::UnexpectedEnd;
 
     const COMPACT: BoxType = BoxType::Compact(FourCc::new(*b"mdat"));
     const EXTENDED: BoxType = BoxType::Extended(*b"an extended type");
@@ -201,10 +200,10 @@ mod tests {
         ] {
             assert_eq!(
                 decode(bytes),
-                Err(Error::UnexpectedEnd(UnexpectedEnd {
+                Err(Error::UnexpectedEof {
                     needed,
                     remaining: 0
-                }))
+                })
             );
         }
     }
