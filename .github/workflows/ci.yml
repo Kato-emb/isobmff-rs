@@ -28,6 +28,13 @@ jobs:
     steps:
       - uses: *checkout
       - run: rustup toolchain install stable --profile minimal
+      - &cache-fixtures
+        uses: &cache actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fixtures
+          key: fixtures-${{ hashFiles('xtask/src/main.rs') }}
+      - &fetch-fixtures
+        run: cargo xtask fetch-fixtures
       - run: cargo test --workspace --all-features
 
   doc:
@@ -47,12 +54,14 @@ jobs:
       - uses: *checkout
       - run: rustup toolchain install stable --profile minimal --component llvm-tools-preview
       - id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: *cache
         with:
           path: ~/.cargo/bin/cargo-llvm-cov
           key: cargo-llvm-cov-${{ env.CARGO_LLVM_COV_VERSION }}-ubuntu-24.04
       - if: steps.cache.outputs.cache-hit != 'true'
         run: cargo install --locked cargo-llvm-cov --version "$CARGO_LLVM_COV_VERSION"
+      - *cache-fixtures
+      - *fetch-fixtures
       - run: cargo llvm-cov --workspace --all-features --no-report
       - name: Write the coverage report to the job summary
         run: |
@@ -87,11 +96,27 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - run: cargo check --workspace --exclude xtask --target wasm32-unknown-unknown
 
+  deny:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_DENY_VERSION: 0.20.2
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install stable --profile minimal
+      - id: cache
+        uses: *cache
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ env.CARGO_DENY_VERSION }}-ubuntu-24.04
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
+      - run: cargo deny check
+
   # The one required status check of this workflow. `always()` because a skipped
   # job counts as passed, so without it a failure above would not block the merge.
   ci-success:
     if: always()
-    needs: [fmt, clippy, test, doc, coverage, msrv, no_std, wasm]
+    needs: [fmt, clippy, test, doc, coverage, msrv, no_std, wasm, deny]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every job to have succeeded
