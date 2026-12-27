@@ -4,4 +4,4 @@
 
 mod codec;
 
-pub use codec::{Reader, UnexpectedEnd};
+pub use codec::{Decode, Reader, UnexpectedEnd};
