@@ -82,17 +82,15 @@ float_arithmetic = "deny"
 
 # Byte order: integers in a file are big-endian; a symmetric le/ne mistake in
 # encode+decode cancels out in round-trip tests, so this bug class must be
-# caught by lint.
+# caught by lint. Integers and bytes are converted only in `codec`: go through
+# `codec::Reader` and `codec::Writer`.
 host_endian_bytes = "deny"
 little_endian_bytes = "deny"
+big_endian_bytes = "deny"
 
 # Deterministic output: the same inputs must give the same bytes and events;
 # iterating a hash type would make them differ between runs.
 iter_over_hash_type = "deny"
-
-# One place for byte order: integers and bytes are converted only in `codec`.
-# The list is `disallowed-methods` in clippy.toml.
-disallowed_methods = "deny"
 
 # Debugging leftovers: dbg! is reachable from tests, which link std, and must
 # not be committed there.

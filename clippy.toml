@@ -14,32 +14,3 @@ upper-case-acronyms-aggressive = true
 # (upper_case_acronyms and wrong_self_convention among them). The public API is
 # what those lints are for, and before a release there is no API to keep.
 avoid-breaking-exported-api = false
-
-# Integers and bytes are converted in one place, the reader and writer of
-# `codec`. A shift written by hand is not caught.
-disallowed-methods = [
-    { path = "u8::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "u16::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "u32::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "u64::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "u128::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "usize::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "i8::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "i16::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "i32::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "i64::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "i128::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "isize::from_be_bytes", reason = "read integers through `codec::Reader`" },
-    { path = "u8::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "u16::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "u32::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "u64::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "u128::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "usize::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "i8::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "i16::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "i32::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "i64::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "i128::to_be_bytes", reason = "write integers through `codec::Writer`" },
-    { path = "isize::to_be_bytes", reason = "write integers through `codec::Writer`" },
-]
