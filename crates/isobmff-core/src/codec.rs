@@ -23,6 +23,24 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads a `u8`.
+    ///
+    /// # Errors
+    ///
+    /// No byte is left.
+    pub fn read_u8(&mut self) -> Result<u8, UnexpectedEnd> {
+        self.read_array().copied().map(u8::from_be_bytes)
+    }
+
+    /// Reads a big-endian `u16`.
+    ///
+    /// # Errors
+    ///
+    /// Fewer than 2 bytes are left.
+    pub fn read_u16(&mut self) -> Result<u16, UnexpectedEnd> {
+        self.read_array().copied().map(u16::from_be_bytes)
+    }
+
     /// Reads a big-endian `u32`.
     ///
     /// # Errors
@@ -41,6 +59,33 @@ impl<'a> Reader<'a> {
         self.read_array().copied().map(u64::from_be_bytes)
     }
 
+    /// Reads a big-endian `i16`.
+    ///
+    /// # Errors
+    ///
+    /// Fewer than 2 bytes are left.
+    pub fn read_i16(&mut self) -> Result<i16, UnexpectedEnd> {
+        self.read_array().copied().map(i16::from_be_bytes)
+    }
+
+    /// Reads a big-endian `i32`.
+    ///
+    /// # Errors
+    ///
+    /// Fewer than 4 bytes are left.
+    pub fn read_i32(&mut self) -> Result<i32, UnexpectedEnd> {
+        self.read_array().copied().map(i32::from_be_bytes)
+    }
+
+    /// Reads a big-endian `i64`.
+    ///
+    /// # Errors
+    ///
+    /// Fewer than 8 bytes are left.
+    pub fn read_i64(&mut self) -> Result<i64, UnexpectedEnd> {
+        self.read_array().copied().map(i64::from_be_bytes)
+    }
+
     /// Reads `N` bytes.
     ///
     /// # Errors
@@ -53,6 +98,20 @@ impl<'a> Reader<'a> {
         })?;
         self.rest = rest;
         Ok(array)
+    }
+
+    /// Reads `len` bytes.
+    ///
+    /// # Errors
+    ///
+    /// Fewer than `len` bytes are left.
+    pub fn read_slice(&mut self, len: usize) -> Result<&'a [u8], UnexpectedEnd> {
+        let (slice, rest) = self.rest.split_at_checked(len).ok_or(UnexpectedEnd {
+            needed: len,
+            remaining: self.rest.len(),
+        })?;
+        self.rest = rest;
+        Ok(slice)
     }
 
     /// The number of bytes not yet read.
@@ -169,6 +228,90 @@ mod tests {
             })
         );
         assert_eq!((r.position(), r.remaining()), (5, 0));
+    }
+
+    #[test]
+    fn reads_u8_and_u16() {
+        let mut r = Reader::new(&[0xfe, 0xfd, 0xfc, 0x01]);
+        assert_eq!(r.read_u8(), Ok(0xfe));
+        assert_eq!(r.read_u16(), Ok(0xfdfc));
+        assert_eq!((r.position(), r.remaining()), (3, 1));
+
+        assert_eq!(
+            r.read_u16(),
+            Err(UnexpectedEnd {
+                needed: 2,
+                remaining: 1
+            })
+        );
+        assert_eq!((r.position(), r.remaining()), (3, 1));
+        assert_eq!(r.read_u8(), Ok(0x01));
+        assert_eq!(
+            r.read_u8(),
+            Err(UnexpectedEnd {
+                needed: 1,
+                remaining: 0
+            })
+        );
+    }
+
+    #[test]
+    fn reads_signed_integers_in_twos_complement() {
+        let mut r = Reader::new(&[
+            0xff, 0xfe, 0x80, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00,
+            0x01, 0x02,
+        ]);
+        assert_eq!(r.read_i16(), Ok(-2));
+        assert_eq!(r.read_i32(), Ok(i32::MIN));
+        assert_eq!(r.read_i64(), Ok(-256));
+        assert_eq!((r.position(), r.remaining()), (14, 2));
+
+        assert_eq!(
+            r.read_i32(),
+            Err(UnexpectedEnd {
+                needed: 4,
+                remaining: 2
+            })
+        );
+        assert_eq!(
+            r.read_i64(),
+            Err(UnexpectedEnd {
+                needed: 8,
+                remaining: 2
+            })
+        );
+        assert_eq!((r.position(), r.remaining()), (14, 2));
+        assert_eq!(r.read_i16(), Ok(258));
+        assert_eq!(
+            r.read_i16(),
+            Err(UnexpectedEnd {
+                needed: 2,
+                remaining: 0
+            })
+        );
+    }
+
+    #[test]
+    fn read_slice_takes_the_length_asked_for() {
+        let mut r = Reader::new(&[0x01, 0x02, 0x03]);
+        assert_eq!(r.read_slice(0), Ok([].as_slice()));
+        assert_eq!((r.position(), r.remaining()), (0, 3));
+        assert_eq!(r.read_slice(2), Ok([0x01, 0x02].as_slice()));
+        assert_eq!((r.position(), r.remaining()), (2, 1));
+
+        for len in [2, usize::MAX] {
+            assert_eq!(
+                r.read_slice(len),
+                Err(UnexpectedEnd {
+                    needed: len,
+                    remaining: 1
+                })
+            );
+            assert_eq!((r.position(), r.remaining()), (2, 1));
+        }
+
+        assert_eq!(r.read_slice(1), Ok([0x03].as_slice()));
+        assert_eq!(r.read_slice(0), Ok([].as_slice()));
     }
 
     #[test]
