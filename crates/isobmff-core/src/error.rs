@@ -45,6 +45,16 @@ pub enum Error {
         /// The type of the child box.
         box_type: BoxType,
     },
+    /// A box has no child box of a type that it must have.
+    MissingBox {
+        /// The type of the missing child box.
+        box_type: BoxType,
+    },
+    /// A box has more child boxes of a type than it may have.
+    TooManyBoxes {
+        /// The type of the child boxes.
+        box_type: BoxType,
+    },
 }
 
 impl Error {
@@ -97,6 +107,8 @@ impl fmt::Display for Error {
                     "the child box {box_type} has a size of 0, which only a top-level box may have"
                 )
             }
+            Self::MissingBox { box_type } => write!(f, "missing child box of type {box_type}"),
+            Self::TooManyBoxes { box_type } => write!(f, "too many child boxes of type {box_type}"),
         }
     }
 }
@@ -171,6 +183,14 @@ mod tests {
             (
                 Error::ChildBoxToEndOfFile { box_type: TRAK },
                 "the child box trak has a size of 0, which only a top-level box may have",
+            ),
+            (
+                Error::MissingBox { box_type: TRAK },
+                "missing child box of type trak",
+            ),
+            (
+                Error::TooManyBoxes { box_type: TRAK },
+                "too many child boxes of type trak",
             ),
         ] {
             assert_eq!(error.to_string(), text);

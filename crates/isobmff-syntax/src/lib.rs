@@ -4,8 +4,10 @@
 #![no_std]
 
 mod child_boxes;
+mod media_box;
 mod movie_box;
 mod track_box;
 
+pub use media_box::MediaBox;
 pub use movie_box::{MovieBox, TrackBoxes};
 pub use track_box::TrackBox;
