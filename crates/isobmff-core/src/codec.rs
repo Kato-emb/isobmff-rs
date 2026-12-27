@@ -1,4 +1,4 @@
-//! Reading of integers and byte arrays.
+//! Reading of integers, byte arrays and the values made of them.
 
 #![expect(
     clippy::big_endian_bytes,
@@ -87,6 +87,31 @@ impl fmt::Display for UnexpectedEnd {
 
 impl core::error::Error for UnexpectedEnd {}
 
+/// A value read from bytes.
+pub trait Decode<'a>: Sized {
+    /// Why reading fails.
+    type Error;
+
+    /// Reads a value from `r` and leaves `r` right after it.
+    ///
+    /// # Errors
+    ///
+    /// The bytes left do not start with a value of this type. `r` may then have
+    /// moved past some of them.
+    fn decode(r: &mut Reader<'a>) -> Result<Self, Self::Error>;
+
+    /// Reads a value from the start of `bytes` and returns the bytes after it.
+    ///
+    /// # Errors
+    ///
+    /// `bytes` does not start with a value of this type.
+    fn decode_prefix(bytes: &'a [u8]) -> Result<(Self, &'a [u8]), Self::Error> {
+        let mut r = Reader::new(bytes);
+        let value = Self::decode(&mut r)?;
+        Ok((value, r.rest))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
@@ -159,6 +184,47 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "a field of 8 bytes does not fit in the 4 bytes left"
+        );
+    }
+
+    /// The box header in its shortest form (ISO/IEC 14496-12:2026, 4.2.2).
+    #[derive(Debug, PartialEq, Eq)]
+    struct ShortHeader<'a> {
+        size: u32,
+        boxtype: &'a [u8; 4],
+    }
+
+    impl<'a> Decode<'a> for ShortHeader<'a> {
+        type Error = UnexpectedEnd;
+
+        fn decode(r: &mut Reader<'a>) -> Result<Self, UnexpectedEnd> {
+            Ok(Self {
+                size: r.read_u32()?,
+                boxtype: r.read_array()?,
+            })
+        }
+    }
+
+    #[test]
+    fn decode_prefix_returns_the_value_and_the_bytes_after_it() {
+        let header = ShortHeader {
+            size: 10,
+            boxtype: b"free",
+        };
+        assert_eq!(
+            ShortHeader::decode_prefix(b"\x00\x00\x00\x0afree\x01\x02"),
+            Ok((header, [0x01, 0x02].as_slice()))
+        );
+    }
+
+    #[test]
+    fn decode_prefix_fails_when_the_bytes_end_early() {
+        assert_eq!(
+            ShortHeader::decode_prefix(b"\x00\x00\x00\x0afre"),
+            Err(UnexpectedEnd {
+                needed: 4,
+                remaining: 3
+            })
         );
     }
 }
