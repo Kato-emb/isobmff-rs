@@ -2,6 +2,6 @@
 
 #![no_std]
 
-mod codec;
+mod   codec;
 
 pub use codec::{Reader, UnexpectedEnd};
