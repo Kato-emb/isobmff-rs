@@ -49,7 +49,10 @@ pub enum BoxSize {
 
 impl BoxSize {
     /// The number of bytes the header gives, or `None` if it gives none.
-    const fn get(self) -> Option<u64> {
+    ///
+    /// `None` stands for [`BoxSize::ToEndOfFile`]. The size of the box is then the length
+    /// of the file minus the position of the box, which only the caller knows.
+    pub const fn get(self) -> Option<u64> {
         match self {
             Self::Compact(size) => Some(size as u64),
             Self::Extended(size) => Some(size),
@@ -121,6 +124,17 @@ mod tests {
 
     fn decode(bytes: &[u8]) -> Result<BoxHeader, Error> {
         BoxHeader::decode_prefix(bytes).map(|(header, _)| header)
+    }
+
+    #[test]
+    fn a_size_gives_its_number_of_bytes_unless_the_box_extends_to_the_end_of_the_file() {
+        for (size, len) in [
+            (BoxSize::Compact(u32::MAX), Some(0xffff_ffff)),
+            (BoxSize::Extended(0x1_0000_0000), Some(0x1_0000_0000)),
+            (BoxSize::ToEndOfFile, None),
+        ] {
+            assert_eq!(size.get(), len);
+        }
     }
 
     #[test]
