@@ -87,8 +87,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - run: cargo check --workspace --target wasm32-unknown-unknown
 
-  # The one required status check. `always()` because a skipped job counts as
-  # passed, so without it a failure above would not block the merge.
+  # The one required status check of this workflow. `always()` because a skipped
+  # job counts as passed, so without it a failure above would not block the merge.
   ci-success:
     if: always()
     needs: [fmt, clippy, test, doc, coverage, msrv, no_std, wasm]
