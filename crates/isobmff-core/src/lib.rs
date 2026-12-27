@@ -2,12 +2,14 @@
 
 #![no_std]
 
+mod any_box;
 mod box_header;
 mod box_type;
 mod codec;
 mod error;
 mod four_cc;
 
+pub use any_box::AnyBox;
 pub use box_header::{BoxHeader, BoxSize};
 pub use box_type::BoxType;
 pub use codec::{Decode, Reader, UnexpectedEof};
