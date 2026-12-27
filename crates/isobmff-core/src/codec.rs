@@ -67,6 +67,9 @@ impl<'a> Reader<'a> {
 }
 
 /// The bytes end before the field does.
+///
+/// It counts one field. With `needed - remaining` more bytes that field fits, but
+/// a value of several fields may need more still.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnexpectedEnd {
     /// The number of bytes the field takes.
