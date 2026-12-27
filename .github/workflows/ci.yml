@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  fmt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: &checkout actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - run: cargo fmt --check
+
+  clippy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo test --workspace --all-features
+
+  doc:
+    runs-on: ubuntu-24.04
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo doc --workspace --no-deps
+
+  coverage:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_LLVM_COV_VERSION: 0.9.4
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools-preview
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-llvm-cov
+          key: cargo-llvm-cov-${{ env.CARGO_LLVM_COV_VERSION }}-ubuntu-24.04
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install --locked cargo-llvm-cov --version "$CARGO_LLVM_COV_VERSION"
+      - run: cargo llvm-cov --workspace --all-features --no-report
+      - name: Write the coverage report to the job summary
+        run: |
+          {
+            echo '```'
+            cargo llvm-cov report --show-missing-lines
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  msrv:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: *checkout
+      - name: Install the toolchain named by rust-version
+        run: |
+          msrv=$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[0].rust_version')
+          rustup toolchain install "$msrv" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
+      - run: cargo check --workspace --all-targets --all-features
+
+  no_std:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install stable --profile minimal --target thumbv7em-none-eabihf
+      - run: cargo check --workspace --target thumbv7em-none-eabihf
+
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: *checkout
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: cargo check --workspace --target wasm32-unknown-unknown
+
+  # The one required status check. `always()` because a skipped job counts as
+  # passed, so without it a failure above would not block the merge.
+  ci-success:
+    if: always()
+    needs: [fmt, clippy, test, doc, coverage, msrv, no_std, wasm]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
