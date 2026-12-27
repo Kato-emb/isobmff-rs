@@ -29,10 +29,19 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnexpectedEnd(error) => write!(f, "{error}"),
-            Self::SizeSmallerThanHeader { size, header_len } => write!(
-                f,
-                "a box size of {size} is smaller than the header of {header_len} bytes"
-            ),
+            Self::SizeSmallerThanHeader { size, header_len } => {
+                // Not a field of the variant: only a header with `largesize`
+                // takes 16 or 32 bytes.
+                let field = if matches!(header_len, 16 | 32) {
+                    "largesize"
+                } else {
+                    "size"
+                };
+                write!(
+                    f,
+                    "a {field} of {size} is smaller than the header of {header_len} bytes"
+                )
+            }
             Self::ReservedExtendedType { usertype } => write!(
                 f,
                 "the usertype {} ends in the ISO reserved value",
@@ -74,7 +83,28 @@ mod tests {
                     size: 7,
                     header_len: 8,
                 },
-                "a box size of 7 is smaller than the header of 8 bytes",
+                "a size of 7 is smaller than the header of 8 bytes",
+            ),
+            (
+                Error::SizeSmallerThanHeader {
+                    size: 7,
+                    header_len: 16,
+                },
+                "a largesize of 7 is smaller than the header of 16 bytes",
+            ),
+            (
+                Error::SizeSmallerThanHeader {
+                    size: 23,
+                    header_len: 24,
+                },
+                "a size of 23 is smaller than the header of 24 bytes",
+            ),
+            (
+                Error::SizeSmallerThanHeader {
+                    size: 31,
+                    header_len: 32,
+                },
+                "a largesize of 31 is smaller than the header of 32 bytes",
             ),
             (
                 Error::ReservedExtendedType { usertype },
