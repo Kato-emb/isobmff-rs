@@ -9,6 +9,7 @@ mod boxes;
 mod codec;
 mod error;
 mod four_cc;
+mod full_box_header;
 
 pub use any_box::AnyBox;
 pub use box_header::{BoxHeader, BoxSize};
@@ -17,3 +18,4 @@ pub use boxes::{Boxes, BoxesIter};
 pub use codec::{Decode, Reader, UnexpectedEof};
 pub use error::Error;
 pub use four_cc::FourCc;
+pub use full_box_header::{FullBoxFlags, FullBoxHeader};
