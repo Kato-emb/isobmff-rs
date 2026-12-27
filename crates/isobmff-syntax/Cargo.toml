@@ -1,0 +1,14 @@
+[package]
+name = "isobmff-syntax"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+isobmff-core = { version = "0.0.0", path = "../isobmff-core" }
+
+[lints]
+workspace = true
