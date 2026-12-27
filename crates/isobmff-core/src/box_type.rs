@@ -5,11 +5,20 @@ use core::fmt;
 use crate::four_cc::FourCc;
 
 /// The type of a box: compact, or extended for user extensions.
+///
+/// `Display` writes `moov` for a compact type and
+/// `6ba7b810-9dad-11d1-80b4-00c04fd430c8` for an extended one. `Debug` writes
+/// `Compact(FourCc("moov"))` and `Extended(6ba7b810-9dad-11d1-80b4-00c04fd430c8)`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BoxType {
     /// A four-character code.
+    ///
+    /// The code `uuid` is not valid here: in a file it announces an extended type.
     Compact(FourCc),
     /// A UUID, in a box whose `type` field is `uuid`.
+    ///
+    /// A UUID that ends in the ISO reserved value, `0011-0010-8000-00AA00389B71`,
+    /// is not valid here (ISO/IEC 14496-12:2026, 4.2.3).
     Extended([u8; 16]),
 }
 
