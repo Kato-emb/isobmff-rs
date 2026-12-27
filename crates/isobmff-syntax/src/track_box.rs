@@ -2,7 +2,8 @@
 
 use isobmff_core::{AnyBox, BoxType, Boxes, Error, FourCc};
 
-use crate::child_boxes::{child_boxes, exactly_one};
+use crate::child_boxes::{at_most_one, child_boxes, exactly_one};
+use crate::edit_box::EditBox;
 use crate::media_box::MediaBox;
 
 /// The track box: one track of a presentation (ISO/IEC 14496-12:2026, 8.3.1).
@@ -27,6 +28,19 @@ impl<'a> TrackBox<'a> {
     #[doc(alias = "mdia")]
     pub fn media_box(&self) -> Result<MediaBox<'a>, Error> {
         exactly_one(self.boxes, MediaBox::BOX_TYPE)?.try_into()
+    }
+
+    /// The edit box, or `None` if there is none.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::TooManyBoxes`] if there is more than one edit box.
+    /// - The errors of [`EditBox::try_from`] if it rejects the edit box.
+    #[doc(alias = "edts")]
+    pub fn edit_box(&self) -> Result<Option<EditBox<'a>>, Error> {
+        at_most_one(self.boxes, EditBox::BOX_TYPE)?
+            .map(EditBox::try_from)
+            .transpose()
     }
 }
 
@@ -130,6 +144,42 @@ mod tests {
             ),
         ] {
             assert_eq!(track_box(bytes).unwrap().media_box(), Err(error));
+        }
+    }
+
+    #[test]
+    fn gives_the_edit_box_if_there_is_one() {
+        let none = track_box(b"\x00\x00\x00\x10trak\x00\x00\x00\x08mdia").unwrap();
+        assert_eq!(none.edit_box(), Ok(None));
+
+        let one = b"\x00\x00\x00\x20trak\
+            \x00\x00\x00\x08mdia\
+            \x00\x00\x00\x10edts\x00\x00\x00\x08elst";
+        let edit_box = track_box(one).unwrap().edit_box().unwrap().unwrap();
+        assert_eq!(
+            edit_box.boxes.as_bytes(),
+            b"\x00\x00\x00\x08elst".as_slice()
+        );
+    }
+
+    #[test]
+    fn a_repeated_or_broken_edit_box_is_an_error_of_edit_box_only() {
+        for (bytes, error) in [
+            (
+                b"\x00\x00\x00\x18trak\x00\x00\x00\x08edts\x00\x00\x00\x08edts".as_slice(),
+                Error::TooManyBoxes {
+                    box_type: BoxType::Compact(FourCc::new(*b"edts")),
+                },
+            ),
+            (
+                b"\x00\x00\x00\x13trak\x00\x00\x00\x0bedts\x01\x02\x03",
+                Error::PayloadTooShort {
+                    needed: 4,
+                    remaining: 3,
+                },
+            ),
+        ] {
+            assert_eq!(track_box(bytes).unwrap().edit_box(), Err(error));
         }
     }
 }
