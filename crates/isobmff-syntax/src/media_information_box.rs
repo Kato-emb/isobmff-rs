@@ -2,7 +2,7 @@
 
 use isobmff_core::{AnyBox, BoxType, Boxes, Error, FourCc};
 
-use crate::child_boxes::{child_boxes, exactly_one};
+use crate::child_boxes::{container_boxes, exactly_one};
 use crate::data_information_box::DataInformationBox;
 use crate::sample_table_box::SampleTableBox;
 
@@ -47,26 +47,10 @@ impl<'a> MediaInformationBox<'a> {
 impl<'a> TryFrom<AnyBox<'a>> for MediaInformationBox<'a> {
     type Error = Error;
 
-    /// Reads the payload as child boxes. Their payloads are not checked.
-    ///
-    /// # Errors
-    ///
-    /// The type is checked first, then the child boxes one after another, then whether one of
-    /// them has a size of 0:
-    ///
-    /// - [`Error::UnexpectedBoxType`] if the type of the box is not [`Self::BOX_TYPE`].
-    /// - [`Error::PayloadTooShort`] if a child box ends after the payload does, or if bytes
-    ///   that are not a box follow the last one.
-    /// - [`Error::SizeSmallerThanHeader`] or [`Error::ReservedExtendedType`] if the header of
-    ///   a child box is rejected.
-    /// - [`Error::ChildBoxToEndOfFile`] if a child box has a size of 0.
+    #[doc = include_str!("container_try_from.md")]
     fn try_from(any_box: AnyBox<'a>) -> Result<Self, Error> {
-        let box_type = any_box.header.box_type;
-        if box_type != Self::BOX_TYPE {
-            return Err(Error::UnexpectedBoxType { box_type });
-        }
         Ok(Self {
-            boxes: child_boxes(any_box.payload)?,
+            boxes: container_boxes(any_box, Self::BOX_TYPE)?,
         })
     }
 }
