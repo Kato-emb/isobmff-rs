@@ -108,7 +108,7 @@ pub trait Decode<'a>: Sized {
     fn decode_prefix(bytes: &'a [u8]) -> Result<(Self, &'a [u8]), Self::Error> {
         let mut r = Reader::new(bytes);
         let value = Self::decode(&mut r)?;
-        Ok((value, bytes.get(r.position()..).unwrap_or(&[])))
+        Ok((value, r.rest))
     }
 }
 
