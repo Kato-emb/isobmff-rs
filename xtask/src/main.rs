@@ -3,6 +3,7 @@
 use std::env;
 use std::error::Error;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
@@ -54,9 +55,15 @@ fn fetch_fixtures() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(destination)?;
     for file in &CONFORMANCE_FILES {
         let path = destination.join(file.name);
-        if fs::read(&path).is_ok_and(|bytes| verify(&bytes, file.sha256).is_ok()) {
-            println!("{}: already there", file.name);
-            continue;
+        match fs::read(&path) {
+            Ok(bytes) if verify(&bytes, file.sha256).is_ok() => {
+                println!("{}: already there", file.name);
+                continue;
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            // Not fetched again: a failed download would remove a file that may be right.
+            Err(error) => return Err(format!("{}: cannot read it: {error}", file.name).into()),
         }
         let fetched = download(file, &path).and_then(|()| verify(&fs::read(&path)?, file.sha256));
         if let Err(error) = fetched {
@@ -106,7 +113,8 @@ mod tests {
 
     #[test]
     fn accepts_only_the_bytes_of_the_sha256() {
-        // The one-block example that NIST publishes for SHA-256.
+        // Not a digest computed with `sha2`, which would repeat a mistake made in `verify`:
+        // NIST publishes this one.
         let sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert!(verify(b"abc", sha256).is_ok());
         assert_eq!(
